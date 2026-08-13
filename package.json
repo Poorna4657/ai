@@ -1,0 +1,17 @@
+{
+  "name": "medisetu-ai",
+  "version": "1.0.0",
+  "description": "Rural Healthcare Triage & Referral Platform powered by AI",
+  "private": true,
+  "scripts": {
+    "setup": "npm install && cd server && npm install && cd ../client && npm install",
+    "seed": "cd server && npm run seed",
+    "dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "cd server && npm run build && cd ../client && npm run build",
+    "start": "concurrently \"npm run start --prefix server\" \"npm run preview --prefix client\"",
+    "test": "cd server && npm run test"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

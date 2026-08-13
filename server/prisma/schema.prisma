@@ -1,0 +1,159 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String          @id @default(uuid())
+  name         String
+  email        String          @unique
+  phone        String
+  passwordHash String
+  role         String          @default("PATIENT") // PATIENT, DOCTOR, HOSPITAL_STAFF, ADMIN
+  language     String          @default("en")
+  abhaId       String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  patient      PatientProfile?
+  doctor       Doctor?
+}
+
+model PatientProfile {
+  id                String             @id @default(uuid())
+  userId            String             @unique
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  age               Int
+  gender            String
+  bloodGroup        String
+  emergencyContact  String
+  chronicConditions String?
+  address           String?
+  triageAssessments TriageAssessment[]
+  appointments      Appointment[]
+  referrals         Referral[]
+  reminders         MedicineReminder[]
+  sosAlerts         EmergencySOS[]
+}
+
+model Hospital {
+  id                   String        @id @default(uuid())
+  name                 String
+  tier                 String        // PHC, CHC, DISTRICT, TERTIARY
+  address              String
+  lat                  Float
+  lng                  Float
+  phone                String
+  totalBeds            Int           @default(50)
+  availableBeds        Int           @default(20)
+  icuBeds              Int           @default(10)
+  availableIcuBeds     Int           @default(3)
+  oxygenBeds           Int           @default(20)
+  availableOxygenBeds  Int           @default(8)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  equipments           Equipment[]
+  doctors              Doctor[]
+  appointments         Appointment[]
+  sourceReferrals      Referral[]    @relation("SourceHospital")
+  targetReferrals      Referral[]    @relation("TargetHospital")
+}
+
+model Equipment {
+  id          String   @id @default(uuid())
+  hospitalId  String
+  hospital    Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  name        String   // CT Scanner, MRI, X-Ray, Dialysis, Ventilator, Ultrasound
+  total       Int      @default(1)
+  available   Int      @default(1)
+  status      String   @default("OPERATIONAL") // OPERATIONAL, MAINTENANCE, OUT_OF_SERVICE
+}
+
+model Doctor {
+  id             String        @id @default(uuid())
+  userId         String        @unique
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospitalId     String
+  hospital       Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  name           String
+  specialization String
+  schedule       String        @default("09:00 - 17:00")
+  isAvailable    Boolean       @default(true)
+  appointments   Appointment[]
+}
+
+model TriageAssessment {
+  id             String         @id @default(uuid())
+  patientId      String
+  patient        PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  symptoms       String
+  language       String         @default("en")
+  vitals         String?        // JSON stringified vitals (e.g. BP, Pulse, SpO2)
+  urgencyLevel   String         // GREEN, YELLOW, ORANGE, RED
+  urgencyScore   Int            // 1 to 100
+  summaryText    String
+  advisoryNotice String
+  createdAt      DateTime       @default(now())
+}
+
+model Appointment {
+  id           String         @id @default(uuid())
+  patientId    String
+  patient      PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId     String?
+  doctor       Doctor?        @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  hospitalId   String
+  hospital     Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  date         String
+  timeSlot     String
+  urgencyLevel String         @default("GREEN")
+  tokenNumber  Int
+  status       String         @default("WAITING") // WAITING, IN_CONSULTATION, COMPLETED, CANCELLED
+  createdAt    DateTime       @default(now())
+}
+
+model Referral {
+  id               String         @id @default(uuid())
+  patientId        String
+  patient          PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  sourceHospitalId String
+  sourceHospital   Hospital       @relation("SourceHospital", fields: [sourceHospitalId], references: [id])
+  targetHospitalId String
+  targetHospital   Hospital       @relation("TargetHospital", fields: [targetHospitalId], references: [id])
+  urgencyLevel     String         // ORANGE, RED
+  reason           String
+  status           String         @default("PENDING") // PENDING, ACCEPTED, IN_TRANSIT, COMPLETED, REJECTED
+  matchScore       Float          @default(85.0)
+  distanceKm       Float          @default(12.5)
+  matchedSpecialist String?
+  matchedEquipment  String?
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model MedicineReminder {
+  id          String         @id @default(uuid())
+  patientId   String
+  patient     PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  medicineName String
+  dosage      String
+  timeOfDay   String
+  frequency   String
+  isTaken     Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+}
+
+model EmergencySOS {
+  id        String         @id @default(uuid())
+  patientId String
+  patient   PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  lat       Float
+  lng       Float
+  address   String
+  status    String         @default("ACTIVE") // ACTIVE, RESPONDED, RESOLVED
+  timestamp DateTime       @default(now())
+}
